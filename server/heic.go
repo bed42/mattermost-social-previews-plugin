@@ -204,7 +204,7 @@ func (p *Plugin) convertHEICAttachments(post *model.Post) {
 // response before the refresh arrives; otherwise it can re-apply its stale copy.
 var heicRefreshDelay = 2 * time.Second
 
-// MessageHasBeenPosted refreshes posts whose HEIC attachments were swapped.
+// MessageHasBeenPosted checks for reposted links, and refreshes posts whose HEIC attachments were swapped.
 //
 // The poster's client renders its own post from the files it uploaded and
 // never picks up the server's file list, so it keeps showing the original
@@ -212,6 +212,8 @@ var heicRefreshDelay = 2 * time.Second
 // event with the real attachments. Since neither the message nor the file
 // list changes, the server doesn't mark the post as edited.
 func (p *Plugin) MessageHasBeenPosted(c *plugin.Context, post *model.Post) {
+	p.checkReposts(post)
+
 	var notice *heicNotice
 	for _, id := range post.FileIds {
 		if v, ok := p.convertedHEICFiles.LoadAndDelete(id); ok {

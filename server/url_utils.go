@@ -168,6 +168,8 @@ var trackingParams = map[string]bool{
 	// Twitter / X
 	"s": true,
 	"t": true,
+	// YouTube / Spotify share links
+	"si": true,
 	// Instagram
 	"igsh":   true,
 	"igshid": true,

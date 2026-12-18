@@ -10,9 +10,9 @@ import (
 
 const (
 	commandTrigger = "social-previews"
-	commandHint    = "[disable|enable|status]"
-	commandDesc    = "Disable, enable, or check social-preview generation in the current channel"
-	commandHelp    = "Use `/social-previews disable` to turn off previews in this channel, `/social-previews enable` to turn them back on, or `/social-previews status` to check."
+	commandHint    = "[disable|enable|status|backfill]"
+	commandDesc    = "Disable, enable or check previews in this channel, or backfill its repost history"
+	commandHelp    = "Use `/social-previews disable` to turn off previews in this channel, `/social-previews enable` to turn them back on, `/social-previews status` to check, or `/social-previews backfill` (system admins) to scan this channel's history so reposts of older links are caught too."
 )
 
 // registerCommand registers the /social-previews slash command. Called from OnActivate.
@@ -21,6 +21,7 @@ func (p *Plugin) registerCommand() error {
 	auto.AddCommand(model.NewAutocompleteData("disable", "", "Disable previews in this channel"))
 	auto.AddCommand(model.NewAutocompleteData("enable", "", "Re-enable previews in this channel"))
 	auto.AddCommand(model.NewAutocompleteData("status", "", "Show whether previews are enabled in this channel"))
+	auto.AddCommand(model.NewAutocompleteData("backfill", "", "System admins: scan this channel's history so reposts of links posted before repost shaming was enabled are caught too"))
 
 	return p.API.RegisterCommand(&model.Command{
 		Trigger:          commandTrigger,
@@ -48,6 +49,8 @@ func (p *Plugin) ExecuteCommand(c *plugin.Context, args *model.CommandArgs) (*mo
 		return p.handleDisable(args), nil
 	case "enable":
 		return p.handleEnable(args), nil
+	case "backfill":
+		return p.handleBackfill(args), nil
 	case "status", "":
 		return p.handleStatus(args), nil
 	default:

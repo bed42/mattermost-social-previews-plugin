@@ -32,6 +32,10 @@ type configuration struct {
 	// post is created, so web and desktop clients can display them.
 	ConvertHEIC bool
 
+	// ShameReposts posts a follow-up notice when a social media link has
+	// already been posted in the same channel.
+	ShameReposts bool
+
 	// disabledDomainsParsed is the lowercased, trimmed list derived from
 	// DisabledDomains. Populated in OnConfigurationChange so we don't re-parse
 	// on every message.

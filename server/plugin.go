@@ -31,6 +31,12 @@ type Plugin struct {
 	// convertedHEICFiles holds IDs of files created by HEIC conversion in
 	// MessageWillBePosted, so MessageHasBeenPosted can refresh those posts.
 	convertedHEICFiles sync.Map
+
+	// botUserID is the plugin bot that posts repost notices.
+	botUserID string
+
+	// backfillsRunning holds channel IDs with a repost backfill in progress.
+	backfillsRunning sync.Map
 }
 
 // OnActivate is invoked when the plugin is activated. If an error is returned, the plugin will be deactivated.
@@ -38,6 +44,17 @@ func (p *Plugin) OnActivate() error {
 	if err := p.registerCommand(); err != nil {
 		p.API.LogError("SOCIAL PREVIEWS: Failed to register slash command", "error", err.Error())
 		return err
+	}
+	botUserID, err := p.API.EnsureBotUser(&model.Bot{
+		Username:    "social-previews",
+		DisplayName: "Social Previews",
+		Description: "Posts notices when a social media link is reposted in a channel.",
+	})
+	if err != nil {
+		// Non-fatal: previews still work, repost notices are skipped.
+		p.API.LogError("SOCIAL PREVIEWS: Failed to ensure bot user", "error", err.Error())
+	} else {
+		p.botUserID = botUserID
 	}
 	p.API.LogInfo("SOCIAL PREVIEWS: Activated successfully")
 	return nil
@@ -60,6 +77,11 @@ func (p *Plugin) MessageWillBePosted(c *plugin.Context, post *model.Post) (*mode
 	}()
 
 	p.API.LogInfo("SOCIAL PREVIEWS: MessageWillBePosted called", "message", post.Message)
+
+	// Leave our own bot's posts (repost notices) alone.
+	if p.botUserID != "" && post.UserId == p.botUserID {
+		return post, ""
+	}
 
 	// HEIC conversion is independent of link previews, so it runs even in
 	// channels excluded from previews.
