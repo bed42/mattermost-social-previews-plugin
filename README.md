@@ -12,6 +12,7 @@ A Mattermost plugin that automatically displays rich previews for social media U
 - **Automatic detection** - Detects social media URLs and generates previews inline
 - **Rich previews** - Shows author, avatar, content, images, web url previews and video links
 - **Mastodon reply context** - Shows parent posts for Mastodon replies (both API replies and embedded quote links)
+- **Repost shaming** - Calls out links that have already been posted in the same channel (see [Repost Shaming](#repost-shaming))
 - **Zero-config defaults** - Works out of the box, with optional admin and per-channel controls for tighter scoping (see [Configuration](#configuration))
 - **Privacy-friendly** - Only fetches public posts, no authentication required. Strips tracking params from urls.
 
@@ -96,6 +97,37 @@ Any other URL not matching a platform above will get a fallback preview using Op
 For sites behind bot protection (e.g. Cloudflare), the plugin uses a well-known link-preview User-Agent to increase compatibility. If direct fetching still fails (e.g. DataDome-protected sites like NYT), the plugin falls back to [noembed.com](https://noembed.com) for metadata extraction.
 
 Internal Mattermost links (matching the server's SiteURL) are automatically excluded — Mattermost handles its own permalink rendering natively.
+
+## Repost Shaming
+
+When someone posts a link that has already been posted in the same channel, the plugin's **social-previews** bot replies:
+
+> SHAME, this link was posted by @alice [2 weeks ago](#)
+> ![shame](https://bed.wtf/g/QBXk.gif)
+
+"2 weeks ago" links to the original post. The repost itself still goes through as normal, with its preview. If the original was in a thread, the notice goes in the same thread, and several repeated links in one post get one combined notice.
+
+How links are matched:
+
+- **Any link counts**, not just social media posts. Links in `code` formatting and links to the Mattermost server itself (permalinks) are ignored.
+- **Domain + path + query parameters.** Tracking parameters (`utm_*`, `fbclid`, `si`, `igshid`, …), `http`/`https`, `www.`/`m.` prefixes, trailing slashes, `#fragments` and parameter order are ignored, so `https://www.example.com/story/?utm_source=x` matches `http://example.com/story`.
+- **Short links are resolved.** Shortener links (`vt.tiktok.com`, `t.co`, `bit.ly`, `tinyurl.com`, `amzn.to`, `lnkd.in`, …) and share links (Reddit `/r/sub/s/…`, TikTok `/t/…`, Facebook `/share/…`) are followed to their destination, so they match the full link. Only the shortener's redirect is followed, never the destination page.
+- **Platform URL variants are unified.** `youtu.be/ID`, `youtube.com/watch?v=ID`, Shorts and Live links are the same video; `redd.it/ID` and any `reddit.com/r/…/comments/ID/…` are the same post; `twitter.com`, `x.com`, `mobile.twitter.com` and fxtwitter are the same tweet; Instagram `/reel/` and `/p/` are the same post; TikTok `/photo/` and `/video/` are the same TikTok.
+- **GIFs are never shamed**: `.gif` links and anything on Giphy or Tenor.
+- **The first poster stays the reference** for every later repost, unless their post is deleted, in which case the next post of that link takes over.
+- Reposts aren't checked in [excluded channels](#excluded-channels).
+
+The feature is **on by default**. Admins can turn it off with **Shame Reposted Links** under **System Console > Plugins > Social Previews**.
+
+### Backfilling channel history
+
+The plugin remembers links as they are posted, so links posted before repost shaming was enabled aren't known. A system admin can fix that per channel by running, in the channel:
+
+```
+/social-previews backfill
+```
+
+This scans the channel's whole history in the background and records who first posted each link. It doesn't post any notices for repeats already in the history. When it's done, you get a private message with the number of posts scanned and links recorded. Short links in the history are resolved a few per second, so a channel with many of them takes a little longer. Running it again is safe: a record is only replaced if an earlier post of the link is found.
 
 ## HEIC Image Conversion
 
@@ -198,6 +230,8 @@ Channel admins (or anyone, depending on your command permissions) can flip previ
 /social-previews status    # check current state
 ```
 
+System admins can also run `/social-previews backfill` to scan the channel's history for [repost shaming](#backfilling-channel-history).
+
 Toggles made via the slash command are stored separately from the System Console list and combined with it — a channel is excluded if **either** source lists it. If a channel is excluded via the System Console, the slash command will tell you that an admin must remove it there.
 
 ## Limitations
@@ -207,8 +241,9 @@ Toggles made via the slash command are stored separately from the System Console
 3. **Video links** - Videos do not work for inline playback. A direct link is provided instead to watch in your browser.
 4. **Rate limits** - Social media platforms may rate limit requests
 5. **Layout constraints** - Preview layout is constrained by Mattermost's attachment format
-6. **Platform API changes** - Third-party APIs may change without notice
-7. **Bot protection** - Some sites use advanced bot protection (e.g. DataDome) that blocks all server-side requests regardless of User-Agent. The noembed.com fallback covers many of these (e.g. NYT), but sites without oEmbed support that also block scraping will not get previews
+6. **Repost history** - Repost shaming only knows links posted since it was enabled, unless `/social-previews backfill` is run in a channel
+7. **Platform API changes** - Third-party APIs may change without notice
+8. **Bot protection** - Some sites use advanced bot protection (e.g. DataDome) that blocks all server-side requests regardless of User-Agent. The noembed.com fallback covers many of these (e.g. NYT), but sites without oEmbed support that also block scraping will not get previews
 
 ## Architecture
 
@@ -221,9 +256,11 @@ Toggles made via the slash command are stored separately from the System Console
 | [server/bluesky.go](server/bluesky.go) | Bluesky AT Protocol client and attachment builder |
 | [server/twitter.go](server/twitter.go) | Twitter/X preview via FxTwitter API |
 | [server/threads.go](server/threads.go) | Threads preview via oEmbed |
-| [server/tiktok.go](server/tiktok.go) | TikTok preview via oEmbed |
+| [server/tiktok.go](server/tiktok.go) | TikTok preview via video page data, oEmbed fallback |
 | [server/instagram.go](server/instagram.go) | Instagram preview via oEmbed |
 | [server/reddit.go](server/reddit.go) | Reddit preview via public JSON API; resolves `/s/` share-link redirects |
+| [server/repost.go](server/repost.go) | Repost shaming: link matching, short-link resolution and the notice |
+| [server/backfill.go](server/backfill.go) | `/social-previews backfill`: records links from a channel's history |
 | [server/opengraph.go](server/opengraph.go) | Generic fallback preview via Open Graph meta tags + noembed.com fallback |
 | [server/types.go](server/types.go) | Mastodon API data structures |
 | [server/url_utils.go](server/url_utils.go) | URL pattern matching and parsing |
