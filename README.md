@@ -114,6 +114,7 @@ How links are matched:
 - **Short links are resolved.** Shortener links (`vt.tiktok.com`, `t.co`, `bit.ly`, `tinyurl.com`, `amzn.to`, `lnkd.in`, …) and share links (Reddit `/r/sub/s/…`, TikTok `/t/…`, Facebook `/share/…`) are followed to their destination, so they match the full link. Only the shortener's redirect is followed, never the destination page.
 - **Platform URL variants are unified.** `youtu.be/ID`, `youtube.com/watch?v=ID`, Shorts and Live links are the same video; `redd.it/ID` and any `reddit.com/r/…/comments/ID/…` are the same post; `twitter.com`, `x.com`, `mobile.twitter.com` and fxtwitter are the same tweet; Instagram `/reel/` and `/p/` are the same post; TikTok `/photo/` and `/video/` are the same TikTok.
 - **GIFs are never shamed**: `.gif` links and anything on Giphy or Tenor.
+- **Reposting your own link isn't shamed.** Only someone else reposting it is.
 - **The first poster stays the reference** for every later repost, unless their post is deleted, in which case the next post of that link takes over.
 - Reposts aren't checked in [excluded channels](#excluded-channels).
 

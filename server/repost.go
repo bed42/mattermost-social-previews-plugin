@@ -318,7 +318,10 @@ func (p *Plugin) checkReposts(post *model.Post) {
 		key := repostKey(post.ChannelId, norm)
 
 		if prev, ok := p.loadSeenLink(key); ok && prev.PostID != post.Id && p.postExists(prev.PostID) {
-			repeats = append(repeats, prev)
+			// Reposting your own link isn't shameful; the original stays the reference.
+			if prev.UserID != post.UserId {
+				repeats = append(repeats, prev)
+			}
 			continue
 		}
 		// New link, or the original was deleted: this post becomes the reference.

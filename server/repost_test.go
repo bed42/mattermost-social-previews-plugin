@@ -200,6 +200,19 @@ func TestCheckReposts(t *testing.T) {
 		assert.Contains(t, (*created)[1].Message, "@alice")
 	})
 
+	t.Run("reposting your own link is not shamed", func(t *testing.T) {
+		p, created, posts := setup(t, true)
+		posts["p1"] = post("p1", "alice", "ch1", link, t0)
+		p.checkReposts(posts["p1"])
+		p.checkReposts(post("p2", "alice", "ch1", link, t0.Add(time.Hour)))
+		assert.Empty(t, *created)
+
+		// Someone else reposting it is still shamed, naming the original poster.
+		p.checkReposts(post("p3", "bob", "ch1", link, t0.Add(2*time.Hour)))
+		require.Len(t, *created, 1)
+		assert.Contains(t, (*created)[0].Message, "@alice [2 hours ago]")
+	})
+
 	t.Run("other channel is not a repost", func(t *testing.T) {
 		p, created, posts := setup(t, true)
 		posts["p1"] = post("p1", "alice", "ch1", link, t0)
